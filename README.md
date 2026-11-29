@@ -10,7 +10,7 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-22c55e.svg" alt="MIT License"></a>
     <img src="https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
     <img src="https://img.shields.io/badge/Ollama-Local_AI-7C3AED?logo=ollama&logoColor=white" alt="Ollama">
-    <img src="https://img.shields.io/badge/MCP-Server-F97316" alt="MCP Server">
+    <a href="https://glama.ai/mcp/servers/renefichtmueller/PaperCortex"><img src="https://glama.ai/mcp/servers/renefichtmueller/PaperCortex/badges/score.svg" alt="PaperCortex MCP server score on Glama"></a>
     <img src="https://img.shields.io/badge/Paperless--ngx-Compatible-EF4444?logo=data:image/svg+xml;base64,..." alt="Paperless-ngx">
     <img src="https://img.shields.io/badge/DATEV-Export-EAB308" alt="DATEV Export">
     <img src="https://img.shields.io/badge/Privacy-First-10B981" alt="Privacy First">

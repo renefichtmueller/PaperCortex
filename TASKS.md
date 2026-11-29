@@ -1,5 +1,9 @@
 # Tasks
 
+## 2026-11-29 · Glama directory backlink (done)
+
+The public listing identifies this repository and serves its own score badge. The README now links the badge to the listing. The directory reports C for maintenance. The related awesome-mcp-servers entry can use this same badge.
+
 ## 2026-09-24: Idiot-proof DATEV export (DONE)
 
 **Why:** A user report showed the DATEV feature was unusable: the exporter
