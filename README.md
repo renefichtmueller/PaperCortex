@@ -268,7 +268,7 @@ Edit `.env` with your configuration:
 ```env
 PAPERLESS_URL=http://your-paperless-instance:8000
 PAPERLESS_TOKEN=your-paperless-api-token
-OLLAMA_URL=http://your-ollama-host:11434
+OLLAMA_URL=http://ollama:11434
 OLLAMA_MODEL=qwen2.5:14b
 OLLAMA_EMBEDDING_MODEL=nomic-embed-text
 ```
@@ -277,9 +277,11 @@ Start PaperCortex:
 
 ```bash
 docker compose up -d
+docker compose exec ollama ollama pull qwen2.5:14b
+docker compose exec ollama ollama pull nomic-embed-text
 ```
 
-PaperCortex will begin indexing your existing documents automatically.
+Open the settings page at `http://localhost:8140`. Under **System check**, verify that Paperless-ngx and Ollama are reachable, then choose **Build search index**. The page shows progress and the number of documents indexed, skipped or failed.
 
 ### Option 2: Manual Installation
 
@@ -293,11 +295,7 @@ npm run build
 npm start
 ```
 
-### Option 3: npx (MCP Server only)
-
-```bash
-npx papercortex --paperless-url http://localhost:8000 --paperless-token YOUR_TOKEN
-```
+MCP clients can launch the compiled server over stdio. See the [client configuration](docs/setup.md#step-5-register-mcp-server). Tool discovery works before configuration. Set `PAPERLESS_URL` and `PAPERLESS_TOKEN` and restart the server to run tools against your archive.
 
 ---
 
@@ -582,9 +580,10 @@ All configuration is done through environment variables. See `.env.example` for 
 
 | Variable | Default | Description |
 |---|---|---|
-| `MCP_TRANSPORT` | `stdio` | MCP transport mode (`stdio` or `http`) |
-| `MCP_PORT` | `3100` | Port for HTTP transport mode |
-| `MCP_AUTH_TOKEN` | *(optional)* | Bearer token for HTTP transport authentication |
+| `TRANSPORT` | `stdio` (Compose uses `http`) | MCP transport mode (`stdio` or `http`) |
+| `PORT` | `3100` | Port for HTTP transport mode |
+
+The HTTP MCP endpoint has no built-in authentication. Compose publishes it on loopback. Require authentication at a reverse proxy before allowing remote clients to access it.
 
 ---
 
@@ -658,12 +657,13 @@ PaperCortex/
 - [x] Receipt data extraction
 - [x] DATEV export
 - [x] Docker deployment
-- [ ] Bank CSV matching engine
-- [ ] Web dashboard UI
+- [x] Bank CSV matching engine
+- [x] Settings and export web UI
 - [ ] Webhook support (instant processing on document arrival)
 - [ ] Multi-user support with separate vector stores
-- [ ] Additional export formats (SKR04 mapping, FiBu, CSV+)
-- [ ] Ollama vision model support for direct image analysis
+- [x] SKR03 and SKR04 account mapping
+- [ ] Additional export formats (FiBu, CSV+)
+- [x] Ollama vision model support for photo receipts
 - [ ] Automated document workflow triggers
 - [ ] Plugin system for custom extractors
 - [ ] Prometheus metrics endpoint

@@ -4,7 +4,7 @@ services:
     container_name: papercortex
     restart: unless-stopped
     ports:
-      - "3100:3100"
+      - "127.0.0.1:${PORT:-3100}:${PORT:-3100}"
       # Web UI: localhost only by default. For LAN access (e.g. UnRaid),
       # use "8140:8140" instead AND set WEBUI_TOKEN + WEBUI_ALLOWED_HOSTS
       # in your .env. Never expose this port to the internet.
@@ -15,6 +15,7 @@ services:
       - .env
     environment:
       - NODE_ENV=production
+      - TRANSPORT=${TRANSPORT:-http}
       - PAPERCORTEX_EXPORT_DIR=/app/data/exports
     depends_on:
       - ollama

@@ -25,13 +25,13 @@ import { DEFAULT_CASH_ACCOUNT, DEFAULT_MONEY_ACCOUNT, type Skr } from "./account
 export const datevConfigSchema = z.object({
   /** Beraternummer: assigned by DATEV, 1001..9999999. */
   consultantNumber: z
-    .number({ invalid_type_error: "consultantNumber must be a number" })
+    .number({ error: "consultantNumber must be a number" })
     .int()
     .min(1001, "Beraternummer must be between 1001 and 9999999")
     .max(9_999_999, "Beraternummer must be between 1001 and 9999999"),
   /** Mandantennummer: 1..99999. */
   clientNumber: z
-    .number({ invalid_type_error: "clientNumber must be a number" })
+    .number({ error: "clientNumber must be a number" })
     .int()
     .min(1, "Mandantennummer must be between 1 and 99999")
     .max(99_999, "Mandantennummer must be between 1 and 99999"),
@@ -61,7 +61,7 @@ export const datevConfigSchema = z.object({
   /** Tax rate assumed when the receipt does not state one. */
   defaultTaxRate: z.union([z.literal(19), z.literal(7), z.literal(0)]).default(19),
   /** Per-category account overrides, e.g. { travel: "4670" }. */
-  accountOverrides: z.record(z.string().regex(/^\d{4,8}$/)).default({}),
+  accountOverrides: z.record(z.string(), z.string().regex(/^\d{4,8}$/)).default({}),
 });
 
 export type DatevConfig = z.infer<typeof datevConfigSchema>;

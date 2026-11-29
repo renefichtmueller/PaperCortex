@@ -34,45 +34,28 @@ import { maybeStartWebUi } from "../webui/start.js";
 
 config(); // Load .env
 
-function requireEnv(key: string): string {
-  const value = process.env[key];
-  if (!value) {
-    throw new Error(`Missing required environment variable: ${key}`);
-  }
-  return value;
-}
-
 // ---------------------------------------------------------------------------
 // Service initialization
 // ---------------------------------------------------------------------------
 
-const paperless = createPaperlessClient({
-  baseUrl: requireEnv("PAPERLESS_URL"),
-  token: requireEnv("PAPERLESS_TOKEN"),
-});
-
-const ollama = createOllamaClient({
-  baseUrl: process.env["OLLAMA_URL"] ?? "http://localhost:11434",
-  model: process.env["OLLAMA_MODEL"] ?? "qwen2.5:14b",
-  embeddingModel: process.env["OLLAMA_EMBEDDING_MODEL"] ?? "nomic-embed-text",
-  visionModel: process.env["OLLAMA_VISION_MODEL"] || undefined,
-});
-
-const vectorStore = createVectorStore({
-  dbPath: process.env["VECTOR_DB_PATH"] ?? "./data/vectors.db",
-});
-
-// ---------------------------------------------------------------------------
-// Shared context for tool handlers
-// ---------------------------------------------------------------------------
-
-export interface ToolContext {
-  readonly paperless: typeof paperless;
-  readonly ollama: typeof ollama;
-  readonly vectorStore: typeof vectorStore;
+function createToolContext(baseUrl: string, token: string) {
+  return {
+    paperless: createPaperlessClient({ baseUrl, token }),
+    ollama: createOllamaClient({
+      baseUrl: process.env["OLLAMA_URL"] ?? "http://localhost:11434",
+      model: process.env["OLLAMA_MODEL"] ?? "qwen2.5:14b",
+      embeddingModel: process.env["OLLAMA_EMBEDDING_MODEL"] ?? "nomic-embed-text",
+      visionModel: process.env["OLLAMA_VISION_MODEL"] || undefined,
+    }),
+    vectorStore: createVectorStore({
+      dbPath: process.env["VECTOR_DB_PATH"] ?? "./data/vectors.db",
+    }),
+  };
 }
 
-const ctx: ToolContext = { paperless, ollama, vectorStore };
+export type ToolContext = ReturnType<typeof createToolContext>;
+
+const setupMessage = "Set PAPERLESS_URL and PAPERLESS_TOKEN and restart PaperCortex to use its tools.";
 
 // ---------------------------------------------------------------------------
 // MCP Server setup
@@ -84,7 +67,7 @@ const ctx: ToolContext = { paperless, ollama, vectorStore };
 // concurrently, each connection needs its own Server, not a shared one.
 // ---------------------------------------------------------------------------
 
-function createMcpServer(): Server {
+function createMcpServer(ctx?: ToolContext): Server {
   const server = new Server(
     {
       name: "papercortex",
@@ -215,6 +198,10 @@ function createMcpServer(): Server {
 server.setRequestHandler(CallToolRequestSchema, async (request) => {
   const { name, arguments: args } = request.params;
 
+  if (!ctx) {
+    return { isError: true, content: [{ type: "text", text: setupMessage }] };
+  }
+
   try {
     switch (name) {
       case "papercortex_search":
@@ -248,14 +235,11 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   return server;
 }
 
-// Single shared instance for the stdio path (one local, non-concurrent client).
-const server = createMcpServer();
-
 // ---------------------------------------------------------------------------
 // Start server — stdio (local) or http (remote / Cloudflare Tunnel)
 // ---------------------------------------------------------------------------
 
-async function startHttp(): Promise<void> {
+async function startHttp(ctx: ToolContext): Promise<void> {
   const port = parseInt(process.env["PORT"] ?? "3100", 10);
   // Track active SSE transports by session id
   const sessions: Record<string, SSEServerTransport> = {};
@@ -275,7 +259,7 @@ async function startHttp(): Promise<void> {
         res.on("close", () => {
           delete sessions[transport.sessionId];
         });
-        const connectionServer = createMcpServer();
+        const connectionServer = createMcpServer(ctx);
         await connectionServer.connect(transport);
         return;
       }
@@ -311,15 +295,22 @@ async function startHttp(): Promise<void> {
 
 async function main(): Promise<void> {
   const transport = (process.env["TRANSPORT"] ?? "stdio").toLowerCase();
+  const { PAPERLESS_URL, PAPERLESS_TOKEN } = process.env;
+  const ctx = PAPERLESS_URL && PAPERLESS_TOKEN
+    ? createToolContext(PAPERLESS_URL, PAPERLESS_TOKEN)
+    : undefined;
 
-  // Settings/export page on its own port; failure never blocks MCP.
-  maybeStartWebUi({ paperless, ollama, vectorStore });
+  if (ctx) {
+    maybeStartWebUi(ctx);
+  }
 
   if (transport === "http") {
-    await startHttp();
+    if (!ctx) throw new Error(setupMessage);
+    await startHttp(ctx);
   } else {
+    if (!ctx) console.error(`Only MCP tool discovery is available. ${setupMessage}`);
     const stdioTransport = new StdioServerTransport();
-    await server.connect(stdioTransport);
+    await createMcpServer(ctx).connect(stdioTransport);
     console.error("PaperCortex MCP Server running on stdio");
   }
 }

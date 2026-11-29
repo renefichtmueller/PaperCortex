@@ -384,7 +384,7 @@ export async function matchBankCsv(
 ): Promise<Record<string, unknown>> {
   const { from, to } = parseRange(fromRaw, toRaw);
   const csvText = z
-    .string({ invalid_type_error: "CSV-Inhalt fehlt" })
+    .string({ error: "CSV-Inhalt fehlt" })
     .min(10, "CSV-Inhalt fehlt oder ist leer")
     .parse(csvTextRaw);
   const stored = loadStoredConfig(cfgPath(deps));

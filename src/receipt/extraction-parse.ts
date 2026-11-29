@@ -64,11 +64,11 @@ export function extractJsonObject(text: string): Record<string, unknown> | null 
  * Missing/null → an explicit default BEFORE coercion. Coercing undefined
  * through z.coerce.string() would yield the literal string "undefined".
  */
-function withDefault<T extends z.ZodTypeAny>(
+function withDefault<T extends z.ZodType>(
   fallback: unknown,
   schema: T,
-): z.ZodEffects<T> {
-  return z.preprocess((value) => (value ?? fallback), schema) as z.ZodEffects<T>;
+) {
+  return z.preprocess((value) => value ?? fallback, schema);
 }
 
 const optionalString = z
