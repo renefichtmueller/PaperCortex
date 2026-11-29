@@ -77,6 +77,7 @@ function createMcpServer(ctx?: ToolContext): Server {
       capabilities: {
         tools: {},
       },
+      instructions: "Listing tools requires no credentials. To run them, configure PAPERLESS_URL and PAPERLESS_TOKEN and restart the server. Use an Ollama service you trust with document text. Build the local search index before using search or query.",
     },
   );
 
@@ -88,23 +89,27 @@ function createMcpServer(ctx?: ToolContext): Server {
     {
       name: "papercortex_search",
       description:
-        "Semantic search across all documents in Paperless-ngx. " +
-        "Finds documents by meaning, not just keywords.",
+        "Find matching documents in the local Paperless search index. Returns ranked IDs, titles, tags, similarity scores and short excerpts as text. " +
+        "Use the IDs for receipt extraction or classification. Use papercortex_query for a synthesized answer. Only indexed documents are searched.",
+      annotations: { readOnlyHint: true, openWorldHint: true },
       inputSchema: {
         type: "object" as const,
         properties: {
           query: {
             type: "string",
-            description: "Natural language search query",
+            minLength: 1,
+            description: "Words or a phrase to embed with Ollama and match by meaning.",
           },
           limit: {
-            type: "number",
-            description: "Maximum number of results (default: 10)",
+            type: "integer",
+            minimum: 1,
+            default: 10,
+            description: "Maximum number of matching documents to return, highest similarity first.",
           },
           tags: {
             type: "array",
             items: { type: "string" },
-            description: "Filter by tag names",
+            description: "Match any of these exact, case-sensitive tag names in the index. An empty list leaves results unfiltered.",
           },
         },
         required: ["query"],
@@ -113,18 +118,21 @@ function createMcpServer(ctx?: ToolContext): Server {
     {
       name: "papercortex_classify",
       description:
-        "Auto-classify a document using local AI. " +
-        "Suggests tags, document type, and correspondent.",
+        "Suggest metadata for one existing Paperless document using its OCR text and Ollama. Returns a text report with suggested tags, type, correspondent, language, summary and confidence. " +
+        "The suggestions are for review. The tool leaves the document and its tags unchanged, including when applyTags is true.",
+      annotations: { readOnlyHint: true, openWorldHint: true },
       inputSchema: {
         type: "object" as const,
         properties: {
           documentId: {
-            type: "number",
-            description: "Paperless-ngx document ID",
+            type: "integer",
+            minimum: 1,
+            description: "Positive Paperless document ID, available from papercortex_search. The document must have OCR text.",
           },
           applyTags: {
             type: "boolean",
-            description: "Automatically apply suggested tags (default: false)",
+            default: false,
+            description: "Legacy flag accepted for compatibility. Tag writing is unimplemented. Omit this flag for suggestions.",
           },
         },
         required: ["documentId"],
@@ -133,14 +141,17 @@ function createMcpServer(ctx?: ToolContext): Server {
     {
       name: "papercortex_receipt",
       description:
-        "Extract structured data from a receipt document: " +
-        "vendor, date, amounts, tax, line items.",
+        "Read one receipt or invoice by Paperless document ID. Ollama extracts vendor, date, currency, totals, tax and line items into a labeled text report with model confidence. " +
+        "Missing totals default to 0 and missing currencies to EUR. Check these values against the original. Uses OCR text or a configured vision model and reports an error if extraction fails. " +
+        "Use papercortex_search to find an ID and papercortex_export to produce accounting files.",
+      annotations: { readOnlyHint: true, openWorldHint: true },
       inputSchema: {
         type: "object" as const,
         properties: {
           documentId: {
-            type: "number",
-            description: "Paperless-ngx document ID of the receipt",
+            type: "integer",
+            minimum: 1,
+            description: "Positive ID of an existing receipt or invoice readable by the configured Paperless API token.",
           },
         },
         required: ["documentId"],
@@ -149,19 +160,23 @@ function createMcpServer(ctx?: ToolContext): Server {
     {
       name: "papercortex_query",
       description:
-        "Ask natural language questions about your documents. " +
-        'Example: "How much did I spend on office supplies in Q1 2024?"',
+        "Answer a question using Ollama and the closest matching excerpts from the local search index. Returns an answer with source IDs, titles and relevance scores, or a message when no sources match. " +
+        "Use papercortex_search to browse matches. For exact archive-wide totals, a sample of retrieved excerpts is insufficient.",
+      annotations: { readOnlyHint: true, openWorldHint: true },
       inputSchema: {
         type: "object" as const,
         properties: {
           question: {
             type: "string",
-            description: "Natural language question about your documents",
+            minLength: 1,
+            description: "Question used both to retrieve related excerpts and to generate the answer.",
           },
           maxDocuments: {
-            type: "number",
+            type: "integer",
+            minimum: 1,
+            default: 5,
             description:
-              "Maximum documents to include in context (default: 5)",
+              "Maximum matching documents to use as evidence. Each contributes up to 2,000 characters of indexed text.",
           },
         },
         required: ["question"],
@@ -170,20 +185,23 @@ function createMcpServer(ctx?: ToolContext): Server {
     {
       name: "papercortex_export",
       description:
-        "Export receipt data as DATEV-compatible CSV for German accounting, " +
-        "or as generic CSV.",
+        "Export selected Paperless receipts, using a local extraction cache. DATEV requires configured accounting settings and writes batch files in the export directory, replacing matching filenames. " +
+        "Its text report lists paths and skipped receipts. CSV returns successful rows inline. Use papercortex_receipt to inspect a single receipt first.",
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
       inputSchema: {
         type: "object" as const,
         properties: {
           documentIds: {
             type: "array",
-            items: { type: "number" },
-            description: "Document IDs to export",
+            minItems: 1,
+            items: { type: "integer", minimum: 1 },
+            description: "One or more Paperless IDs of receipt documents, such as IDs returned by papercortex_search.",
           },
           format: {
             type: "string",
             enum: ["datev", "csv"],
-            description: "Export format (default: datev)",
+            default: "datev",
+            description: "Choose datev for on-disk DATEV batches or csv for inline semicolon-separated text.",
           },
         },
         required: ["documentIds"],

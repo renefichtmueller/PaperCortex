@@ -34,7 +34,7 @@ If you use Paperless-ngx to store invoices, receipts, contracts, tax documents, 
 
 - **Ask questions in plain English** — "Show me all invoices from Amazon over 100 EUR in 2025"
 - **Find documents by meaning**, not just keywords — searching for "office rent" finds "Bueromiete" and "monthly lease payment"
-- **Auto-tag and classify** every new document the moment it arrives
+- **Suggest tags and a document type** for a document you select
 - **Extract structured data from receipts** — vendor, date, amount, tax rate, line items
 - **Match receipts to bank transactions** automatically
 - **Export to DATEV** for your German tax advisor — or plain CSV for any accounting software
@@ -79,15 +79,15 @@ Traditional keyword search fails when you don't remember the exact words. PaperC
 
 ### Automatic Document Classification
 
-Every new document arriving in Paperless-ngx gets analyzed by a local LLM that reads the OCR content and assigns:
+Call `papercortex_classify` with a Paperless document ID. Ollama reads its OCR text and suggests:
 
 - **Document type** — Invoice, Receipt, Contract, Letter, Statement, Tax Document, Certificate
 - **Tags** — Contextual tags based on content (e.g., "office", "travel", "insurance", "subscription")
 - **Correspondent** — Identifies the sender/vendor from document content
-- **Date extraction** — Finds the document date (not just the scan date)
+- **Summary** — A one-sentence description
 - **Language detection** — Identifies the document language
 
-Classification runs asynchronously in the background. New documents are processed within minutes of arriving in Paperless-ngx.
+The tool returns its suggestions and confidence for review. The document's metadata stays unchanged.
 
 ### Receipt Intelligence
 
@@ -229,9 +229,9 @@ PaperCortex implements the [Model Context Protocol (MCP)](https://modelcontextpr
 ### How It Works
 
 1. **Documents arrive** in Paperless-ngx through scanning, email, or manual upload
-2. **PaperCortex polls** the Paperless-ngx API for new and updated documents
+2. **Build the search index** from the system-check page to read documents from Paperless-ngx
 3. **Embedding generation** — Ollama creates vector embeddings from OCR text
-4. **Classification** — the local LLM analyzes content and assigns types, tags, and metadata
+4. **Classification** — on request, the local LLM suggests a type, tags and a correspondent
 5. **Storage** — embeddings and extracted data are stored in a local SQLite vector database
 6. **Query interface** — the MCP Server exposes search, classify, extract, query, and export tools
 7. **AI agents connect** via MCP and interact with your documents using natural language
@@ -313,29 +313,27 @@ Find documents by meaning, not just keywords.
   "arguments": {
     "query": "electricity bills from last winter",
     "limit": 10,
-    "date_from": "2024-12-01",
-    "date_to": "2025-02-28"
+    "tags": ["utilities"]
   }
 }
 ```
 
-**Returns:** Ranked list of documents with relevance scores, titles, dates, and Paperless-ngx document IDs.
+Returns ranked matches from the local index, with document IDs, titles, tags, relevance scores and excerpts. The optional tag filter matches any supplied name exactly.
 
 ### `papercortex_classify` — Auto-Classification
 
-Analyze a document and assign type, tags, and metadata.
+Request metadata suggestions for one document with OCR text.
 
 ```json
 {
   "tool": "papercortex_classify",
   "arguments": {
-    "document_id": 1234,
-    "apply": true
+    "documentId": 1234
   }
 }
 ```
 
-**Returns:** Suggested document type, tags, correspondent, and confidence scores. Set `apply: true` to write classifications back to Paperless-ngx.
+Returns a text report with suggested type, tags, correspondent, language, summary and confidence. Classification leaves document metadata unchanged for either value of the legacy `applyTags` flag.
 
 ### `papercortex_receipt` — Receipt Data Extraction
 
@@ -345,43 +343,27 @@ Extract structured financial data from receipts and invoices.
 {
   "tool": "papercortex_receipt",
   "arguments": {
-    "document_id": 5678
+    "documentId": 5678
   }
 }
 ```
 
-**Returns:**
-```json
-{
-  "vendor": "Amazon EU S.a.r.l.",
-  "date": "2025-03-15",
-  "total_gross": 119.99,
-  "total_net": 100.83,
-  "tax_rate": 19,
-  "tax_amount": 19.16,
-  "currency": "EUR",
-  "items": [
-    { "description": "USB-C Hub", "quantity": 1, "price": 49.99 },
-    { "description": "Monitor Arm", "quantity": 1, "price": 70.00 }
-  ],
-  "invoice_number": "INV-DE-2025-1234567"
-}
-```
+Returns a labeled text report with vendor details, date, currency, subtotal, tax, total, payment method, category, line items and model confidence. A missing total defaults to 0 and a missing currency to EUR. Check them against the original receipt. Extraction needs OCR text or a configured vision model.
 
 ### `papercortex_query` — Natural Language Questions
 
-Ask questions about your entire document archive.
+Ask a question about the closest matching indexed excerpts.
 
 ```json
 {
   "tool": "papercortex_query",
   "arguments": {
-    "question": "How much did I spend on business travel in Q1 2025?"
+    "question": "What cancellation terms appear in my office lease?"
   }
 }
 ```
 
-**Returns:** A natural language answer with source document references and a breakdown of the calculation.
+Returns an answer with source document IDs, titles and relevance scores. The optional `maxDocuments` limits the number of excerpts (default 5).
 
 ### `papercortex_export` — Accounting Export
 
@@ -392,14 +374,12 @@ Export extracted receipt data in accounting-ready formats.
   "tool": "papercortex_export",
   "arguments": {
     "format": "datev",
-    "date_from": "2025-01-01",
-    "date_to": "2025-03-31",
-    "account_plan": "SKR03"
+    "documentIds": [5678, 5679]
   }
 }
 ```
 
-**Supported formats:** `datev` (German standard), `csv` (universal), `json` (programmatic).
+The default `datev` format writes batch files to the export directory and returns a report with file paths and skipped receipts. Existing files with matching names are replaced. Choose `csv` for inline semicolon-separated text. Both modes use a local receipt cache.
 
 ---
 
@@ -557,15 +537,6 @@ All configuration is done through environment variables. See `.env.example` for 
 | `OLLAMA_EMBEDDING_MODEL` | `nomic-embed-text` | Embedding model for semantic search |
 | `VECTOR_DB_PATH` | `./data/vectors.db` | Path to the SQLite vector database |
 
-### Processing Settings
-
-| Variable | Default | Description |
-|---|---|---|
-| `POLL_INTERVAL` | `300` | Seconds between polling Paperless-ngx for new documents |
-| `BATCH_SIZE` | `10` | Number of documents to process per batch |
-| `EMBEDDING_DIMENSIONS` | `768` | Vector dimensions (must match embedding model) |
-| `CLASSIFICATION_CONFIDENCE` | `0.7` | Minimum confidence to auto-apply classifications |
-
 ### Export Settings
 
 | Variable | Default | Description |
@@ -709,7 +680,7 @@ npm run dev
 ## Frequently Asked Questions
 
 **Q: Does PaperCortex modify my documents in Paperless-ngx?**
-A: By default, PaperCortex only reads documents. When you use the `classify` tool with `apply: true`, it can write tags, document types, and correspondents back to Paperless-ngx. Extraction results and embeddings are stored in PaperCortex's own database.
+A: The MCP tools read Paperless documents. Classification returns suggestions for review. The search index, export cache and DATEV files are stored locally by PaperCortex.
 
 **Q: How much disk space does the vector database need?**
 A: Roughly 1-2 KB per document for embeddings. A collection of 10,000 documents needs about 10-20 MB of vector storage.
