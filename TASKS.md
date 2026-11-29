@@ -4,7 +4,7 @@
 
 - **P1, implemented and tested.** The public listing showed maintenance C, one active week in the displayed twelve and outdated issue-response data. Issues #1 and #2 were answered and closed in September. Glama publishes its own grade after refreshing its data.
 - **Acceptance and evidence.** A clean Node 22 installation passed lint, TypeScript, 89 project tests and three compiled-server checks. All five tools can be inspected without credentials. Execution still requires configuration. A configured stdio client completed a search with a local embedding fixture. Unconfigured HTTP startup was rejected. Both the production and full npm audits returned zero findings.
-- **Ongoing maintenance.** GitHub Actions runs these checks on pull requests, weekly and before image publication. The setup guide now covers Compose networking and the search-index action requested in issue #2. The package points to the repository and issue tracker.
+- **Ongoing maintenance.** GitHub Actions runs these checks on pull requests, weekly and before image publication. The first hosted run warned that the workflows still used Node 20 actions. All three workflows now reference official Node 24 action releases by commit. The setup guide covers Compose networking and the search-index action requested in issue #2. The package points to the repository and issue tracker.
 - **External follow-up.** Check [Glama's listing](https://glama.ai/mcp/servers/renefichtmueller/PaperCortex) after its next sync and respond to any review on [the directory submission](https://github.com/punkpeye/awesome-mcp-servers/pull/21115). The public tool assessment and a revised maintenance grade are pending Glama's inspection.
 
 ## 2026-11-29 · Glama directory backlink (done)

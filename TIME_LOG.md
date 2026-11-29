@@ -2,6 +2,7 @@
 
 | Date | Agent | Duration | Description | Issue |
 |---|---|---|---|---|
+| 2026-11-29 | Codex | 4m | Followed the release pipeline, checked the runner deprecation warning against the publishers' manifests and updated the workflows to pinned Node 24 actions. | awesome-mcp-servers #21115 |
 | 2026-11-29 | Codex | 12m | Investigated the maintenance grade, enabled credential-free MCP discovery, corrected setup instructions, updated dependencies and added release checks. Verified 89 project tests, three MCP checks and clean full and production npm audits. | awesome-mcp-servers #21115 |
 | 2026-11-29 | Codex | 4m | Verified the public Glama listing and score SVG and linked them in the README for the MCP directory submission. | awesome-mcp-servers #3953 |
 | 2026-09-24 | Claude | 75m | Rebuilt the DATEV export end to end: real EXTF/Buchungsstapel v13 format with CP1252 output, validated configuration with setup wizard, dry-run check command, skip-and-report semantics, fiscal-year splitting, SQLite extraction cache, MCP tool on the new core, docs, and a working lint setup. | DATEV usability report |
