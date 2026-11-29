@@ -2,6 +2,7 @@
 
 | Date | Agent | Duration | Description | Issue |
 |---|---|---|---|---|
+| 2026-11-29 | Codex | 5m | Synced the listing, corrected the Glama build settings, verified the release and all five public tool schemas, and updated the directory submission. | awesome-mcp-servers #21115 |
 | 2026-11-29 | Codex | 4m | Followed the release pipeline, checked the runner deprecation warning against the publishers' manifests and updated the workflows to pinned Node 24 actions. | awesome-mcp-servers #21115 |
 | 2026-11-29 | Codex | 12m | Investigated the maintenance grade, enabled credential-free MCP discovery, corrected setup instructions, updated dependencies and added release checks. Verified 89 project tests, three MCP checks and clean full and production npm audits. | awesome-mcp-servers #21115 |
 | 2026-11-29 | Codex | 4m | Verified the public Glama listing and score SVG and linked them in the README for the MCP directory submission. | awesome-mcp-servers #3953 |
